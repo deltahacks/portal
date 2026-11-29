@@ -391,6 +391,7 @@ const ReviewForm = ({
           max="17"
           value={score}
           onChange={(e) => setScore(e.target.value)}
+          onWheel={(e) => e.currentTarget.blur()}
           className="w-full h-12 mt-2 p-3 border rounded-lg bg-white border-neutral-300 text-black placeholder:text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
           placeholder="Enter score (0-17)"
         />
@@ -406,7 +407,7 @@ const ReviewForm = ({
       </div>
       <button
         onClick={handleSubmitReview}
-        className={`rounded-lg px-7 py-2.5 text-sm font-bold whitespace-nowrap dark:bg-primary text-white hover:text-white dark:text-white hover:bg-primary/60 hover:dark:bg-primary/80 ${
+        className={`rounded-lg px-7 py-2.5 text-sm font-bold whitespace-nowrap bg-primary text-white hover:text-white dark:text-white hover:bg-primary/60 hover:dark:bg-primary/80 ${
           score === "" ? "opacity-50 cursor-not-allowed" : ""
         }`}
         disabled={score === ""}
