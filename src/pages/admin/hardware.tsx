@@ -115,8 +115,8 @@ const ItemList: React.FC<{
       <span
         key={item.name}
         className={clsx(
-          "badge badge-outline whitespace-nowrap",
-          item.freeText && "border-dashed italic",
+          "badge whitespace-nowrap",
+          item.freeText ? "badge-ghost italic" : "badge-neutral",
         )}
         title={
           item.freeText ? "Free text (not on the hardware list)" : undefined
@@ -130,7 +130,7 @@ const ItemList: React.FC<{
 
 const IdBadge: React.FC<{ held: boolean }> = ({ held }) =>
   held ? (
-    <span className="badge badge-warning">ID held</span>
+    <span className="badge badge-warning whitespace-nowrap">ID held</span>
   ) : (
     <span className="opacity-50">No</span>
   );
@@ -339,7 +339,7 @@ const Hardware: NextPage = () => {
               )}
               onClick={() => setActiveTab("outstanding")}
             >
-              Outstanding
+              Not Returned Yet
               {outstanding && outstanding.length > 0 && (
                 <span className="badge badge-warning badge-sm ml-1 sm:ml-2">
                   {outstanding.length}
@@ -416,7 +416,7 @@ const Hardware: NextPage = () => {
                         <thead>
                           <tr>
                             <th>User</th>
-                            <th>Outstanding</th>
+                            <th>Items Signed Out</th>
                             <th>ID</th>
                             <th>Last Signed Out By</th>
                             <th>Last Sign Out</th>
