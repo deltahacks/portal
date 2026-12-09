@@ -17,6 +17,7 @@ import { Button } from "../components/Button";
 import Drawer from "../components/Drawer";
 import { Checkbox } from "../components/Checkbox";
 import CustomSelect from "../components/CustomSelect";
+import RsvpWaiver from "../components/RsvpWaiver";
 import { dietaryRestrictionOptions, rsvpSchema } from "../schemas/application";
 import type { SelectChoice } from "../data/applicationSelectData";
 import QRCode from "react-qr-code";
@@ -97,6 +98,7 @@ const Accepted: React.FC<AcceptedProps> = ({
   });
 
   const [shareResume, setShareResume] = React.useState(false);
+  const [acceptedWaiver, setAcceptedWaiver] = React.useState(false);
   const [dietaryRestrictions, setDietaryRestrictions] = React.useState<
     DietaryRestriction[]
   >(() => initialDietaryRestrictions.filter(isDietaryRestriction));
@@ -157,7 +159,8 @@ const Accepted: React.FC<AcceptedProps> = ({
         className="modal modal-bottom sm:modal-middle"
         ref={rsvpDialogRef}
       >
-        <div className="modal-box dark:bg-[#1F1F1F]">
+        {/* Fixed height: only the waiver box scrolls, not the whole modal. */}
+        <div className="modal-box flex flex-col overflow-hidden dark:bg-[#1F1F1F]">
           <h3 className="text-lg font-bold dark:text-white">
             Complete Your RSVP
           </h3>
@@ -262,13 +265,31 @@ const Accepted: React.FC<AcceptedProps> = ({
               </p>
             )}
           </div>
+          <div className="flex min-h-0 flex-1 flex-col py-4">
+            <RsvpWaiver />
+            <div className="flex items-center gap-4 pt-4">
+              <Checkbox
+                id="acceptWaiver"
+                checked={acceptedWaiver}
+                onCheckedChange={(checked) => setAcceptedWaiver(!!checked)}
+                className="w-6 h-6"
+              />
+              <label
+                htmlFor="acceptWaiver"
+                className="flex-1 font-normal dark:text-white lg:leading-tight"
+              >
+                I have read, fully understand, and agree to the above terms.
+              </label>
+            </div>
+          </div>
           <div className="modal-action">
             <div className="flex gap-5">
               <button
                 type="button"
-                className="btn btn-primary dark:bg-primary dark:text-white border-none text-base font-medium capitalize"
-                disabled={doRsvp.isPending}
+                className="btn btn-primary dark:bg-primary dark:text-white border-none text-base font-medium capitalize disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500 dark:disabled:bg-zinc-600 dark:disabled:text-zinc-400"
+                disabled={!acceptedWaiver || doRsvp.isPending}
                 onClick={async () => {
+                  if (!acceptedWaiver) return;
                   setRsvpError(null);
                   const result = rsvpSchema.safeParse({
                     rsvpCheck: shareResume,
