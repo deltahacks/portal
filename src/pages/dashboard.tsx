@@ -159,8 +159,9 @@ const Accepted: React.FC<AcceptedProps> = ({
         className="modal modal-bottom sm:modal-middle"
         ref={rsvpDialogRef}
       >
-        {/* Fixed height: only the waiver box scrolls, not the whole modal. */}
-        <div className="modal-box flex flex-col overflow-hidden dark:bg-[#1F1F1F]">
+        {/* The waiver box shrinks to fit, so only it scrolls. On short screens
+            the whole modal scrolls instead, so the controls stay reachable. */}
+        <div className="modal-box flex flex-col overflow-y-auto dark:bg-[#1F1F1F]">
           <h3 className="text-lg font-bold dark:text-white">
             Complete Your RSVP
           </h3>
@@ -265,22 +266,20 @@ const Accepted: React.FC<AcceptedProps> = ({
               </p>
             )}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col py-4">
-            <RsvpWaiver />
-            <div className="flex items-center gap-4 pt-4">
-              <Checkbox
-                id="acceptWaiver"
-                checked={acceptedWaiver}
-                onCheckedChange={(checked) => setAcceptedWaiver(!!checked)}
-                className="w-6 h-6"
-              />
-              <label
-                htmlFor="acceptWaiver"
-                className="flex-1 font-normal dark:text-white lg:leading-tight"
-              >
-                I have read, fully understand, and agree to the above terms.
-              </label>
-            </div>
+          <RsvpWaiver />
+          <div className="flex items-center gap-4 py-4">
+            <Checkbox
+              id="acceptWaiver"
+              checked={acceptedWaiver}
+              onCheckedChange={(checked) => setAcceptedWaiver(!!checked)}
+              className="w-6 h-6"
+            />
+            <label
+              htmlFor="acceptWaiver"
+              className="flex-1 font-normal dark:text-white lg:leading-tight"
+            >
+              I have read, fully understand, and agree to the above terms.
+            </label>
           </div>
           <div className="modal-action">
             <div className="flex gap-5">

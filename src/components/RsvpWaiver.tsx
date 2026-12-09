@@ -5,7 +5,7 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
 // Event waiver shown in the RSVP modal. Content is taken from the Events
 // team's waiver forms (Spicy Fire Noodle Challenge, Ping Pong).
 const RsvpWaiver = () => (
-  <div className="min-h-32 flex-1 overflow-y-auto rounded-lg border border-neutral-300 p-4 text-sm leading-relaxed text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">
+  <div className="mt-4 min-h-32 flex-1 overflow-y-auto rounded-lg border border-neutral-300 p-4 text-sm leading-relaxed text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">
     <h3 className="font-bold text-black dark:text-white">
       Event Waiver and Release of Liability
     </h3>
