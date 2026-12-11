@@ -141,6 +141,8 @@ const Accepted: React.FC<AcceptedProps> = ({
         <Button
           onClick={() => {
             setRsvpError(null);
+            // The waiver has to be agreed to each time the modal opens.
+            setAcceptedWaiver(false);
             rsvpDialogRef.current?.showModal();
           }}
           className="btn btn-primary bg-primary dark:bg-primary hover:hover:bg-[#7380ff] dark:hover:bg-[#646EE5] dark:text-white w-48 border-none text-base font-medium capitalize"
