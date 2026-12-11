@@ -45,7 +45,8 @@ const ProfilePage: NextPage<ProfilePageProps> = (props) => {
       <Drawer
         pageTabs={[
           { pageName: "Dashboard", link: "/dashboard" },
-          { pageName: "Schedule", link: "/schedule" },
+          // Schedule hidden for now.
+          // { pageName: "Schedule", link: "/schedule" },
         ]}
       >
         <main className="px-7 sm:px-14 md:max-w-2xl lg:max-w-3xl mx-auto 2xl:pt-8">

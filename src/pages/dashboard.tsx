@@ -567,6 +567,7 @@ const RSVPed: React.FC = () => {
             FAQ
           </Link>
         </Button>
+        {/* Discord invite hidden for now. Uncomment to show it again.
         <Button className="btn w-full md:w-48 border-none hover: hover:bg-zinc-700 text-base font-medium capitalize">
           <Link
             className="w-full md:w-48"
@@ -576,6 +577,8 @@ const RSVPed: React.FC = () => {
             Discord
           </Link>
         </Button>
+        */}
+        {/* Schedule and Attendee Package hidden for now. Uncomment to show them again.
         <Button className="btn w-full md:w-48 border-none hover: hover:bg-zinc-700 text-base font-medium capitalize">
           <Link className="w-full md:w-48" href="/schedule">
             Schedule
@@ -590,6 +593,7 @@ const RSVPed: React.FC = () => {
             Attendee Package
           </Link>
         </Button>
+        */}
       </div>
     </div>
   );
@@ -622,16 +626,19 @@ const CheckedIn: React.FC = () => {
         </div>
       )}
 
+      {/* Schedule hidden for now. Uncomment to show it again.
       <Link href="/schedule">
         <Button className="btn w-full border-none hover:bg-zinc-700 text-base font-medium capitalize">
           Schedule
         </Button>
       </Link>
+      */}
       <Link href="/profile">
         <Button className="btn w-full border-none hover:bg-zinc-700 text-base font-medium capitalize">
           QR Code
         </Button>
       </Link>
+      {/* Attendee Package hidden for now. Uncomment to show it again.
       <Link
         href="https://drive.google.com/file/d/1zMsfZ-R966pB2sSK37NN82y4pwo9MYFQ/view"
         target="_blank"
@@ -640,6 +647,7 @@ const CheckedIn: React.FC = () => {
           Attendee Package
         </Button>
       </Link>
+      */}
     </div>
   );
 };
@@ -710,7 +718,8 @@ const Dashboard: NextPage<
       <Drawer
         pageTabs={[
           { pageName: "Dashboard", link: "/dashboard" },
-          { pageName: "Schedule", link: "/schedule" },
+          // Schedule hidden for now.
+          // { pageName: "Schedule", link: "/schedule" },
         ]}
       >
         <main className="px-7 py-16 sm:px-14 md:w-10/12 lg:pl-20 2xl:w-8/12 2xl:pt-20">
