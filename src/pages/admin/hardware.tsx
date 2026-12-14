@@ -4,7 +4,7 @@ import {
   GetServerSidePropsResult,
   NextPage,
 } from "next";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { rbac } from "../../components/RBACWrapper";
 import { getServerAuthSession } from "../../server/common/get-server-auth-session";
 import { RouterOutputs, trpc } from "../../utils/trpc";
@@ -147,13 +147,10 @@ const Hardware: NextPage = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
 
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    const timeoutId = setTimeout(() => {
-      setDebouncedSearch(value);
-    }, 300);
+  useEffect(() => {
+    const timeoutId = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(timeoutId);
-  };
+  }, [search]);
 
   // Admin only, so general scanners get no year picker and see the current year
   const { data: scanYears } = trpc.admin.getScanYears.useQuery(undefined, {
@@ -545,7 +542,7 @@ const Hardware: NextPage = () => {
                           placeholder="Search by name or email..."
                           className="input input-bordered w-full pl-10"
                           value={search}
-                          onChange={(e) => handleSearchChange(e.target.value)}
+                          onChange={(e) => setSearch(e.target.value)}
                         />
                       </div>
                     </div>
