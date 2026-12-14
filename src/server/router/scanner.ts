@@ -129,7 +129,7 @@ export const scannerRouter = router({
             where: { station: { dhYear, name: "events" } },
           }),
           ctx.prisma.station.findMany({
-            where: { dhYear },
+            where: { dhYear, name: { in: ["food", "events"] } },
             include: { _count: { select: { eventLogs: true } } },
             orderBy: { name: "asc" },
           }),
