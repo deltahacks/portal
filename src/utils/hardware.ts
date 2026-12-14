@@ -14,8 +14,11 @@ export const hardwareLogItemsSchema = z.object({
   idCollected: z.boolean().optional(),
 });
 
-export const parseHardwareLogItems = (items: Prisma.JsonValue) =>
-  hardwareLogItemsSchema.parse(items);
+// Malformed logs are treated as empty so one bad row can't break the dashboard
+export const parseHardwareLogItems = (items: Prisma.JsonValue) => {
+  const result = hardwareLogItemsSchema.safeParse(items);
+  return result.success ? result.data : { items: [], idCollected: false };
+};
 
 export type OutstandingHardware = {
   items: { name: string; quantity: number; freeText: boolean }[];
