@@ -228,7 +228,10 @@ const HardwareSignOutForm: React.FC<{
   };
 
   const quantitiesValid = items.every(
-    (item) => Number.isInteger(item.quantity) && item.quantity >= 1,
+    (item) =>
+      Number.isInteger(item.quantity) &&
+      item.quantity >= 1 &&
+      item.quantity <= 100,
   );
 
   return (
@@ -272,6 +275,7 @@ const HardwareSignOutForm: React.FC<{
               <Input
                 type="number"
                 min={1}
+                max={100}
                 step={1}
                 className="w-20"
                 aria-label={`${item.name} quantity`}
