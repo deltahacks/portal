@@ -8,6 +8,7 @@ import {
   PrismaClient,
 } from "@prisma/client";
 import { z } from "zod";
+import { getCurrentScanYear } from "../scan-year";
 import { Session } from "next-auth";
 import {
   getOutstandingHardware,
@@ -87,29 +88,41 @@ const getOutstandingHardwareByUser = async (prisma: PrismaClient) => {
 };
 
 export const equipmentRouter = router({
-  getSleepingBagStats: protectedProcedure.query(async ({ ctx }) => {
-    if (!ctx.session.user.role.includes(Role.ADMIN)) {
-      throw new TRPCError({ code: "UNAUTHORIZED" });
-    }
+  getSleepingBagStats: protectedProcedure
+    .input(
+      z
+        .object({
+          dhYear: z
+            .string()
+            .regex(/^DH\d{1,2}$/)
+            .optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      if (!ctx.session.user.role.includes(Role.ADMIN)) {
+        throw new TRPCError({ code: "UNAUTHORIZED" });
+      }
 
-    const logs = await ctx.prisma.equipmentLog.findMany({
-      where: { type: EquipmentType.SLEEPING_BAG },
-      select: { action: true },
-    });
+      const dhYear = input?.dhYear ?? (await getCurrentScanYear(ctx.prisma));
+      const logs = await ctx.prisma.equipmentLog.findMany({
+        where: { type: EquipmentType.SLEEPING_BAG, dhYear },
+        select: { action: true },
+      });
 
-    const checkouts = logs.filter(
-      (log) => log.action === EquipmentAction.CHECK_OUT,
-    ).length;
-    const returns = logs.filter(
-      (log) => log.action === EquipmentAction.RETURN,
-    ).length;
+      const checkouts = logs.filter(
+        (log) => log.action === EquipmentAction.CHECK_OUT,
+      ).length;
+      const returns = logs.filter(
+        (log) => log.action === EquipmentAction.RETURN,
+      ).length;
 
-    return {
-      totalCheckouts: checkouts,
-      totalReturns: returns,
-      currentlyCheckedOut: checkouts - returns,
-    };
-  }),
+      return {
+        totalCheckouts: checkouts,
+        totalReturns: returns,
+        currentlyCheckedOut: checkouts - returns,
+      };
+    }),
 
   getSleepingBagLogs: protectedProcedure
     .input(
@@ -118,6 +131,10 @@ export const equipmentRouter = router({
         cursor: z.string().nullish(),
         search: z.string().optional(),
         action: z.nativeEnum(EquipmentAction).optional(),
+        dhYear: z
+          .string()
+          .regex(/^DH\d{1,2}$/)
+          .optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
@@ -126,9 +143,11 @@ export const equipmentRouter = router({
       }
 
       const { limit, cursor, search, action } = input;
+      const dhYear = input.dhYear ?? (await getCurrentScanYear(ctx.prisma));
 
       const where: Prisma.EquipmentLogWhereInput = {
         type: EquipmentType.SLEEPING_BAG,
+        dhYear,
         ...(action && { action }),
         ...(search && {
           OR: [
@@ -209,103 +228,115 @@ export const equipmentRouter = router({
       };
     }),
 
-  getUsersWithUnreturnedBags: protectedProcedure.query(async ({ ctx }) => {
-    if (!ctx.session.user.role.includes(Role.ADMIN)) {
-      throw new TRPCError({ code: "UNAUTHORIZED" });
-    }
+  getUsersWithUnreturnedBags: protectedProcedure
+    .input(
+      z
+        .object({
+          dhYear: z
+            .string()
+            .regex(/^DH\d{1,2}$/)
+            .optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      if (!ctx.session.user.role.includes(Role.ADMIN)) {
+        throw new TRPCError({ code: "UNAUTHORIZED" });
+      }
 
-    // Get all sleeping bag logs grouped by user
-    const logs = await ctx.prisma.equipmentLog.findMany({
-      where: { type: EquipmentType.SLEEPING_BAG },
-      select: {
-        userId: true,
-        action: true,
-        timestamp: true,
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            image: true,
-            DH13Application: {
-              select: {
-                firstName: true,
-                lastName: true,
+      // Get all sleeping bag logs grouped by user
+      const dhYear = input?.dhYear ?? (await getCurrentScanYear(ctx.prisma));
+      const logs = await ctx.prisma.equipmentLog.findMany({
+        where: { type: EquipmentType.SLEEPING_BAG, dhYear },
+        select: {
+          userId: true,
+          action: true,
+          timestamp: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              image: true,
+              DH13Application: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                },
+              },
+            },
+          },
+          admin: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              image: true,
+              DH13Application: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                },
               },
             },
           },
         },
-        admin: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            image: true,
-            DH13Application: {
-              select: {
-                firstName: true,
-                lastName: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: { timestamp: "desc" },
-    });
-
-    // Group logs by userId and calculate checkout/return counts
-    const userStats = new Map<
-      string,
-      {
-        user: (typeof logs)[0]["user"];
-        admin: (typeof logs)[0]["admin"];
-        checkouts: number;
-        returns: number;
-        lastCheckout: Date | null;
-      }
-    >();
-
-    for (const log of logs) {
-      const existing = userStats.get(log.userId);
-      if (!existing) {
-        userStats.set(log.userId, {
-          user: log.user,
-          admin: log.action === EquipmentAction.CHECK_OUT ? log.admin : null!,
-          checkouts: log.action === EquipmentAction.CHECK_OUT ? 1 : 0,
-          returns: log.action === EquipmentAction.RETURN ? 1 : 0,
-          lastCheckout:
-            log.action === EquipmentAction.CHECK_OUT ? log.timestamp : null,
-        });
-      } else {
-        if (log.action === EquipmentAction.CHECK_OUT) {
-          existing.checkouts++;
-          if (!existing.lastCheckout) {
-            existing.lastCheckout = log.timestamp;
-            existing.admin = log.admin;
-          }
-        } else {
-          existing.returns++;
-        }
-      }
-    }
-
-    // Filter to users who have unreturned bags (checkouts > returns)
-    const usersWithUnreturnedBags = Array.from(userStats.values())
-      .filter((stat) => stat.checkouts > stat.returns)
-      .map((stat) => ({
-        user: stat.user,
-        admin: stat.admin,
-        lastCheckout: stat.lastCheckout,
-      }))
-      .sort((a, b) => {
-        // Sort by lastCheckout date, most recent first
-        if (!a.lastCheckout) return 1;
-        if (!b.lastCheckout) return -1;
-        return b.lastCheckout.getTime() - a.lastCheckout.getTime();
+        orderBy: { timestamp: "desc" },
       });
 
-    return usersWithUnreturnedBags;
-  }),
+      // Group logs by userId and calculate checkout/return counts
+      const userStats = new Map<
+        string,
+        {
+          user: (typeof logs)[0]["user"];
+          admin: (typeof logs)[0]["admin"];
+          checkouts: number;
+          returns: number;
+          lastCheckout: Date | null;
+        }
+      >();
+
+      for (const log of logs) {
+        const existing = userStats.get(log.userId);
+        if (!existing) {
+          userStats.set(log.userId, {
+            user: log.user,
+            admin: log.action === EquipmentAction.CHECK_OUT ? log.admin : null!,
+            checkouts: log.action === EquipmentAction.CHECK_OUT ? 1 : 0,
+            returns: log.action === EquipmentAction.RETURN ? 1 : 0,
+            lastCheckout:
+              log.action === EquipmentAction.CHECK_OUT ? log.timestamp : null,
+          });
+        } else {
+          if (log.action === EquipmentAction.CHECK_OUT) {
+            existing.checkouts++;
+            if (!existing.lastCheckout) {
+              existing.lastCheckout = log.timestamp;
+              existing.admin = log.admin;
+            }
+          } else {
+            existing.returns++;
+          }
+        }
+      }
+
+      // Filter to users who have unreturned bags (checkouts > returns)
+      const usersWithUnreturnedBags = Array.from(userStats.values())
+        .filter((stat) => stat.checkouts > stat.returns)
+        .map((stat) => ({
+          user: stat.user,
+          admin: stat.admin,
+          lastCheckout: stat.lastCheckout,
+        }))
+        .sort((a, b) => {
+          // Sort by lastCheckout date, most recent first
+          if (!a.lastCheckout) return 1;
+          if (!b.lastCheckout) return -1;
+          return b.lastCheckout.getTime() - a.lastCheckout.getTime();
+        });
+
+      return usersWithUnreturnedBags;
+    }),
 
   getHardwareStatus: protectedProcedure
     .input(z.object({ userId: z.string() }))
@@ -360,8 +391,10 @@ export const equipmentRouter = router({
       });
       const listedNames = new Set(hardwareList.map((s) => s.option));
 
+      const dhYear = await getCurrentScanYear(ctx.prisma);
       return await ctx.prisma.equipmentLog.create({
         data: {
+          dhYear,
           userId: input.userId,
           adminId: ctx.session.user.id,
           type: EquipmentType.HARDWARE,
@@ -408,8 +441,10 @@ export const equipmentRouter = router({
         }
       }
 
+      const dhYear = await getCurrentScanYear(ctx.prisma);
       const log = await ctx.prisma.equipmentLog.create({
         data: {
+          dhYear,
           userId: input.userId,
           adminId: ctx.session.user.id,
           type: EquipmentType.HARDWARE,

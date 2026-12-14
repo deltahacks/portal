@@ -977,11 +977,13 @@ const ScannerPage: NextPage<ScannerPageProps> = ({ availableStations }) => {
                       id: "hardware:signOut",
                       option: "Sign out",
                       name: "hardware",
+                      dhYear: "",
                     },
                     {
                       id: "hardware:return",
                       option: "Return",
                       name: "hardware",
+                      dhYear: "",
                     },
                   ]
                 : wizard.station.name === "sleepingBag"
@@ -990,11 +992,13 @@ const ScannerPage: NextPage<ScannerPageProps> = ({ availableStations }) => {
                         id: "sleepingBag:borrow",
                         option: "Borrow",
                         name: "sleepingBag",
+                        dhYear: "",
                       },
                       {
                         id: "sleepingBag:return",
                         option: "Return",
                         name: "sleepingBag",
+                        dhYear: "",
                       },
                     ]
                   : stationOptions?.[wizard.station.name] || []

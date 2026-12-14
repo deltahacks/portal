@@ -17,6 +17,7 @@ import { Button } from "../components/Button";
 import Drawer from "../components/Drawer";
 import { Checkbox } from "../components/Checkbox";
 import CustomSelect from "../components/CustomSelect";
+import RsvpWaiver from "../components/RsvpWaiver";
 import { dietaryRestrictionOptions, rsvpSchema } from "../schemas/application";
 import type { SelectChoice } from "../data/applicationSelectData";
 import QRCode from "react-qr-code";
@@ -97,6 +98,7 @@ const Accepted: React.FC<AcceptedProps> = ({
   });
 
   const [shareResume, setShareResume] = React.useState(false);
+  const [acceptedWaiver, setAcceptedWaiver] = React.useState(false);
   const [dietaryRestrictions, setDietaryRestrictions] = React.useState<
     DietaryRestriction[]
   >(() => initialDietaryRestrictions.filter(isDietaryRestriction));
@@ -139,6 +141,8 @@ const Accepted: React.FC<AcceptedProps> = ({
         <Button
           onClick={() => {
             setRsvpError(null);
+            // The waiver has to be agreed to each time the modal opens.
+            setAcceptedWaiver(false);
             rsvpDialogRef.current?.showModal();
           }}
           className="btn btn-primary bg-primary dark:bg-primary hover:hover:bg-[#7380ff] dark:hover:bg-[#646EE5] dark:text-white w-48 border-none text-base font-medium capitalize"
@@ -157,7 +161,9 @@ const Accepted: React.FC<AcceptedProps> = ({
         className="modal modal-bottom sm:modal-middle"
         ref={rsvpDialogRef}
       >
-        <div className="modal-box dark:bg-[#1F1F1F]">
+        {/* The waiver box shrinks to fit, so only it scrolls. On short screens
+            the whole modal scrolls instead, so the controls stay reachable. */}
+        <div className="modal-box flex flex-col overflow-y-auto dark:bg-[#1F1F1F]">
           <h3 className="text-lg font-bold dark:text-white">
             Complete Your RSVP
           </h3>
@@ -262,13 +268,29 @@ const Accepted: React.FC<AcceptedProps> = ({
               </p>
             )}
           </div>
+          <RsvpWaiver />
+          <div className="flex items-center gap-4 py-4">
+            <Checkbox
+              id="acceptWaiver"
+              checked={acceptedWaiver}
+              onCheckedChange={(checked) => setAcceptedWaiver(!!checked)}
+              className="w-6 h-6"
+            />
+            <label
+              htmlFor="acceptWaiver"
+              className="flex-1 font-normal dark:text-white lg:leading-tight"
+            >
+              I have read, fully understand, and agree to the above terms.
+            </label>
+          </div>
           <div className="modal-action">
             <div className="flex gap-5">
               <button
                 type="button"
-                className="btn btn-primary dark:bg-primary dark:text-white border-none text-base font-medium capitalize"
-                disabled={doRsvp.isPending}
+                className="btn btn-primary dark:bg-primary dark:text-white border-none text-base font-medium capitalize disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500 dark:disabled:bg-zinc-600 dark:disabled:text-zinc-400"
+                disabled={!acceptedWaiver || doRsvp.isPending}
                 onClick={async () => {
+                  if (!acceptedWaiver) return;
                   setRsvpError(null);
                   const result = rsvpSchema.safeParse({
                     rsvpCheck: shareResume,
@@ -545,6 +567,7 @@ const RSVPed: React.FC = () => {
             FAQ
           </Link>
         </Button>
+        {/* Discord invite hidden for now. Uncomment to show it again.
         <Button className="btn w-full md:w-48 border-none hover: hover:bg-zinc-700 text-base font-medium capitalize">
           <Link
             className="w-full md:w-48"
@@ -554,6 +577,8 @@ const RSVPed: React.FC = () => {
             Discord
           </Link>
         </Button>
+        */}
+        {/* Schedule and Attendee Package hidden for now. Uncomment to show them again.
         <Button className="btn w-full md:w-48 border-none hover: hover:bg-zinc-700 text-base font-medium capitalize">
           <Link className="w-full md:w-48" href="/schedule">
             Schedule
@@ -568,6 +593,7 @@ const RSVPed: React.FC = () => {
             Attendee Package
           </Link>
         </Button>
+        */}
       </div>
     </div>
   );
@@ -600,16 +626,19 @@ const CheckedIn: React.FC = () => {
         </div>
       )}
 
+      {/* Schedule hidden for now. Uncomment to show it again.
       <Link href="/schedule">
         <Button className="btn w-full border-none hover:bg-zinc-700 text-base font-medium capitalize">
           Schedule
         </Button>
       </Link>
+      */}
       <Link href="/profile">
         <Button className="btn w-full border-none hover:bg-zinc-700 text-base font-medium capitalize">
           QR Code
         </Button>
       </Link>
+      {/* Attendee Package hidden for now. Uncomment to show it again.
       <Link
         href="https://drive.google.com/file/d/1zMsfZ-R966pB2sSK37NN82y4pwo9MYFQ/view"
         target="_blank"
@@ -618,6 +647,7 @@ const CheckedIn: React.FC = () => {
           Attendee Package
         </Button>
       </Link>
+      */}
     </div>
   );
 };
@@ -688,7 +718,8 @@ const Dashboard: NextPage<
       <Drawer
         pageTabs={[
           { pageName: "Dashboard", link: "/dashboard" },
-          { pageName: "Schedule", link: "/schedule" },
+          // Schedule hidden for now.
+          // { pageName: "Schedule", link: "/schedule" },
         ]}
       >
         <main className="px-7 py-16 sm:px-14 md:w-10/12 lg:pl-20 2xl:w-8/12 2xl:pt-20">
