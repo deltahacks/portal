@@ -135,6 +135,24 @@ const IdBadge: React.FC<{ held: boolean }> = ({ held }) =>
     <span className="opacity-50">No</span>
   );
 
+const QueryError: React.FC<{
+  what: string;
+  isFetching: boolean;
+  onRetry: () => void;
+}> = ({ what, isFetching, onRetry }) => (
+  <div role="alert" className="alert alert-error flex flex-wrap gap-4 mb-8">
+    <span>Could not load {what}. Please try again.</span>
+    <button
+      type="button"
+      className="btn btn-sm"
+      onClick={onRetry}
+      disabled={isFetching}
+    >
+      {isFetching ? "Retrying..." : "Retry"}
+    </button>
+  </div>
+);
+
 const formatTimestamp = (timestamp: Date | string) =>
   `${new Date(timestamp).toLocaleDateString()} ${new Date(timestamp).toLocaleTimeString()}`;
 
@@ -159,21 +177,34 @@ const Hardware: NextPage = () => {
   // Undefined means the server uses the current year
   const [dhYear, setDhYear] = useState<string | undefined>();
 
-  const { data: stats, isPending: statsLoading } =
-    trpc.equipment.getHardwareStats.useQuery(
-      { dhYear },
-      { staleTime: 60 * 1000 },
-    );
+  const {
+    data: stats,
+    isPending: statsLoading,
+    isError: statsError,
+    isFetching: statsFetching,
+    refetch: refetchStats,
+  } = trpc.equipment.getHardwareStats.useQuery(
+    { dhYear },
+    { staleTime: 60 * 1000 },
+  );
 
-  const { data: outstanding, isPending: outstandingLoading } =
-    trpc.equipment.getUsersWithOutstandingHardware.useQuery(
-      { dhYear },
-      { staleTime: 60 * 1000 },
-    );
+  const {
+    data: outstanding,
+    isPending: outstandingLoading,
+    isError: outstandingError,
+    isFetching: outstandingFetching,
+    refetch: refetchOutstanding,
+  } = trpc.equipment.getUsersWithOutstandingHardware.useQuery(
+    { dhYear },
+    { staleTime: 60 * 1000 },
+  );
 
   const {
     data: logsData,
     isPending: logsLoading,
+    isError: logsError,
+    isFetching: logsFetching,
+    refetch: refetchLogs,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -332,6 +363,12 @@ const Hardware: NextPage = () => {
             <div className="flex justify-center items-center py-8">
               <progress className="progress progress-primary w-56"></progress>
             </div>
+          ) : statsError ? (
+            <QueryError
+              what="hardware stats"
+              isFetching={statsFetching}
+              onRetry={() => void refetchStats()}
+            />
           ) : (
             <div className="stats stats-vertical sm:stats-horizontal shadow w-full mb-8 bg-base-200">
               <StatsCard
@@ -394,7 +431,13 @@ const Hardware: NextPage = () => {
                   <div className="flex justify-center items-center py-4">
                     <progress className="progress progress-warning w-56"></progress>
                   </div>
-                ) : outstanding && outstanding.length > 0 ? (
+                ) : outstandingError ? (
+                  <QueryError
+                    what="outstanding hardware"
+                    isFetching={outstandingFetching}
+                    onRetry={() => void refetchOutstanding()}
+                  />
+                ) : outstanding.length > 0 ? (
                   <>
                     {/* Mobile Card View */}
                     <div className="flex flex-col gap-4 md:hidden overflow-hidden">
@@ -566,6 +609,12 @@ const Hardware: NextPage = () => {
                 <div className="flex justify-center items-center py-12">
                   <progress className="progress progress-primary w-56"></progress>
                 </div>
+              ) : logsError ? (
+                <QueryError
+                  what="hardware activity"
+                  isFetching={logsFetching}
+                  onRetry={() => void refetchLogs()}
+                />
               ) : (
                 <>
                   {logs.length > 0 ? (
