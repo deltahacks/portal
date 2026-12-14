@@ -138,38 +138,37 @@ const StationOptionsCard: React.FC<{
                 ) : (
                   <>
                     <span>{station.option}</span>
-                    {station._count.eventLogs > 0 ? (
-                      <button
-                        className="btn btn-ghost btn-xs btn-square"
-                        onClick={() => handleStartEdit(station)}
-                        title="Edit (has references)"
-                      >
-                        <FiEdit2 className="w-3 h-3" />
-                      </button>
-                    ) : deleteConfirm === station.id ? (
-                      <div className="flex gap-1">
+                    <button
+                      className="btn btn-ghost btn-xs btn-square"
+                      onClick={() => handleStartEdit(station)}
+                    >
+                      <FiEdit2 className="w-3 h-3" />
+                    </button>
+                    {station._count.eventLogs === 0 &&
+                      (deleteConfirm === station.id ? (
+                        <div className="flex gap-1">
+                          <button
+                            className="btn btn-error btn-xs"
+                            onClick={() => handleDelete(station.id)}
+                            disabled={isDeleting}
+                          >
+                            Yes
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => setDeleteConfirm(null)}
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
                         <button
-                          className="btn btn-error btn-xs"
-                          onClick={() => handleDelete(station.id)}
-                          disabled={isDeleting}
+                          className="btn btn-ghost btn-xs btn-square"
+                          onClick={() => setDeleteConfirm(station.id)}
                         >
-                          Yes
+                          <FiTrash2 className="w-3 h-3" />
                         </button>
-                        <button
-                          className="btn btn-ghost btn-xs"
-                          onClick={() => setDeleteConfirm(null)}
-                        >
-                          No
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        className="btn btn-ghost btn-xs btn-square"
-                        onClick={() => setDeleteConfirm(station.id)}
-                      >
-                        <FiTrash2 className="w-3 h-3" />
-                      </button>
-                    )}
+                      ))}
                   </>
                 )}
               </div>
