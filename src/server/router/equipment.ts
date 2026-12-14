@@ -42,16 +42,23 @@ const hardwareUserSelect = {
 const uniqueItemNames = (items: { name: string }[]) =>
   new Set(items.map((item) => item.name)).size === items.length;
 
-const getHardwareLogsForUser = (prisma: PrismaClient, userId: string) =>
+const getHardwareLogsForUser = (
+  prisma: PrismaClient,
+  userId: string,
+  dhYear: string,
+) =>
   prisma.equipmentLog.findMany({
-    where: { userId, type: EquipmentType.HARDWARE },
+    where: { userId, type: EquipmentType.HARDWARE, dhYear },
     select: { action: true, items: true },
     orderBy: { timestamp: "asc" },
   });
 
-const getOutstandingHardwareByUser = async (prisma: PrismaClient) => {
+const getOutstandingHardwareByUser = async (
+  prisma: PrismaClient,
+  dhYear: string,
+) => {
   const logs = await prisma.equipmentLog.findMany({
-    where: { type: EquipmentType.HARDWARE },
+    where: { type: EquipmentType.HARDWARE, dhYear },
     select: {
       userId: true,
       action: true,
@@ -360,7 +367,8 @@ export const equipmentRouter = router({
         });
       }
 
-      const logs = await getHardwareLogsForUser(ctx.prisma, user.id);
+      const dhYear = await getCurrentScanYear(ctx.prisma);
+      const logs = await getHardwareLogsForUser(ctx.prisma, user.id, dhYear);
 
       return {
         id: user.id,
@@ -385,13 +393,13 @@ export const equipmentRouter = router({
     .mutation(async ({ ctx, input }) => {
       assertHardwareAccess(ctx.session);
 
+      const dhYear = await getCurrentScanYear(ctx.prisma);
       const hardwareList = await ctx.prisma.station.findMany({
-        where: { name: "hardware" },
+        where: { name: "hardware", dhYear },
         select: { option: true },
       });
       const listedNames = new Set(hardwareList.map((s) => s.option));
 
-      const dhYear = await getCurrentScanYear(ctx.prisma);
       return await ctx.prisma.equipmentLog.create({
         data: {
           dhYear,
@@ -427,7 +435,12 @@ export const equipmentRouter = router({
       assertHardwareAccess(ctx.session);
 
       // ponytail: no lock, two execs returning for the same hacker at the same moment could both pass this check
-      const logs = await getHardwareLogsForUser(ctx.prisma, input.userId);
+      const dhYear = await getCurrentScanYear(ctx.prisma);
+      const logs = await getHardwareLogsForUser(
+        ctx.prisma,
+        input.userId,
+        dhYear,
+      );
       const outstanding = getOutstandingHardware(logs).items;
 
       for (const item of input.items) {
@@ -441,7 +454,6 @@ export const equipmentRouter = router({
         }
       }
 
-      const dhYear = await getCurrentScanYear(ctx.prisma);
       const log = await ctx.prisma.equipmentLog.create({
         data: {
           dhYear,
@@ -460,39 +472,65 @@ export const equipmentRouter = router({
       };
     }),
 
-  getHardwareStats: protectedProcedure.query(async ({ ctx }) => {
-    assertHardwareAccess(ctx.session);
+  getHardwareStats: protectedProcedure
+    .input(
+      z
+        .object({
+          dhYear: z
+            .string()
+            .regex(/^DH\d{1,2}$/)
+            .optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      assertHardwareAccess(ctx.session);
 
-    const [totalSignOuts, totalReturns, outstanding] = await Promise.all([
-      ctx.prisma.equipmentLog.count({
-        where: {
-          type: EquipmentType.HARDWARE,
-          action: EquipmentAction.CHECK_OUT,
-        },
-      }),
-      ctx.prisma.equipmentLog.count({
-        where: {
-          type: EquipmentType.HARDWARE,
-          action: EquipmentAction.RETURN,
-        },
-      }),
-      getOutstandingHardwareByUser(ctx.prisma),
-    ]);
+      const dhYear = input?.dhYear ?? (await getCurrentScanYear(ctx.prisma));
+      const [totalSignOuts, totalReturns, outstanding] = await Promise.all([
+        ctx.prisma.equipmentLog.count({
+          where: {
+            type: EquipmentType.HARDWARE,
+            action: EquipmentAction.CHECK_OUT,
+            dhYear,
+          },
+        }),
+        ctx.prisma.equipmentLog.count({
+          where: {
+            type: EquipmentType.HARDWARE,
+            action: EquipmentAction.RETURN,
+            dhYear,
+          },
+        }),
+        getOutstandingHardwareByUser(ctx.prisma, dhYear),
+      ]);
 
-    return {
-      hackersWithOutstanding: outstanding.length,
-      unitsOutstanding: outstanding
-        .flatMap((row) => row.items)
-        .reduce((sum, item) => sum + item.quantity, 0),
-      totalSignOuts,
-      totalReturns,
-    };
-  }),
+      return {
+        hackersWithOutstanding: outstanding.length,
+        unitsOutstanding: outstanding
+          .flatMap((row) => row.items)
+          .reduce((sum, item) => sum + item.quantity, 0),
+        totalSignOuts,
+        totalReturns,
+      };
+    }),
 
-  getUsersWithOutstandingHardware: protectedProcedure.query(async ({ ctx }) => {
-    assertHardwareAccess(ctx.session);
-    return await getOutstandingHardwareByUser(ctx.prisma);
-  }),
+  getUsersWithOutstandingHardware: protectedProcedure
+    .input(
+      z
+        .object({
+          dhYear: z
+            .string()
+            .regex(/^DH\d{1,2}$/)
+            .optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      assertHardwareAccess(ctx.session);
+      const dhYear = input?.dhYear ?? (await getCurrentScanYear(ctx.prisma));
+      return await getOutstandingHardwareByUser(ctx.prisma, dhYear);
+    }),
 
   getHardwareLogs: protectedProcedure
     .input(
@@ -501,15 +539,21 @@ export const equipmentRouter = router({
         cursor: z.string().nullish(),
         search: z.string().optional(),
         action: z.nativeEnum(EquipmentAction).optional(),
+        dhYear: z
+          .string()
+          .regex(/^DH\d{1,2}$/)
+          .optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
       assertHardwareAccess(ctx.session);
 
       const { limit, cursor, search, action } = input;
+      const dhYear = input.dhYear ?? (await getCurrentScanYear(ctx.prisma));
 
       const where: Prisma.EquipmentLogWhereInput = {
         type: EquipmentType.HARDWARE,
+        dhYear,
         ...(action && { action }),
         ...(search && {
           user: {
