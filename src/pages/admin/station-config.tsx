@@ -193,6 +193,7 @@ const StationConfig: NextPage = () => {
   const updateStation = trpc.scanner.updateStation.useMutation({
     onSuccess: () => {
       utils.scanner.listStations.invalidate();
+      utils.equipment.invalidate();
     },
   });
 
