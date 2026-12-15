@@ -383,7 +383,11 @@ export const equipmentRouter = router({
       z.object({
         userId: z.string(),
         items: z
-          .array(hardwareItemSchema.omit({ freeText: true }))
+          .array(
+            hardwareItemSchema
+              .omit({ freeText: true })
+              .extend({ quantity: z.number().int().min(1).max(100) }),
+          )
           .min(1, "Add at least one item")
           .refine(uniqueItemNames, "Each item can only be added once"),
         idCollected: z.boolean(),

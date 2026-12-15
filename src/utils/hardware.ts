@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const hardwareItemSchema = z.object({
   name: z.string().trim().min(1),
-  quantity: z.number().int().min(1).max(100),
+  quantity: z.number().int().min(1),
   freeText: z.boolean().optional(),
 });
 export type HardwareItem = z.infer<typeof hardwareItemSchema>;
