@@ -1,7 +1,7 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 export async function getCurrentScanYear(
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
 ): Promise<string> {
   const config = await prisma.config.findUnique({ where: { name: "dhYear" } });
   return config?.value || "DH13";

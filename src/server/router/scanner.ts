@@ -9,6 +9,8 @@ import {
 } from "@prisma/client";
 import { z } from "zod";
 import { getCurrentScanYear } from "../scan-year";
+import { hardwareLogItemsSchema } from "../../utils/hardware";
+import { hardwareTransaction } from "../hardware-transaction";
 
 export const scannerRouter = router({
   getEventLogs: protectedProcedure
@@ -129,7 +131,7 @@ export const scannerRouter = router({
             where: { station: { dhYear, name: "events" } },
           }),
           ctx.prisma.station.findMany({
-            where: { dhYear },
+            where: { dhYear, name: { in: ["food", "events"] } },
             include: { _count: { select: { eventLogs: true } } },
             orderBy: { name: "asc" },
           }),
@@ -265,10 +267,51 @@ export const scannerRouter = router({
         });
       }
 
-      return await ctx.prisma.station.update({
-        where: { id: input.id },
-        data: { option: input.option },
-      });
+      if (station.name !== "hardware") {
+        return await ctx.prisma.station.update({
+          where: { id: input.id },
+          data: { option: input.option },
+        });
+      }
+
+      // Hardware logs store item names, so rename them too to keep the dashboard in sync
+      return await hardwareTransaction(
+        ctx.prisma,
+        async (tx) => {
+          const logs = await tx.equipmentLog.findMany({
+            where: { type: EquipmentType.HARDWARE, dhYear },
+            select: { id: true, items: true },
+          });
+          const updated = await tx.station.update({
+            where: { id: input.id },
+            data: { option: input.option },
+          });
+          for (const log of logs) {
+            const parsed = hardwareLogItemsSchema.safeParse(log.items);
+            if (
+              !parsed.success ||
+              !parsed.data.items.some((item) => item.name === station.option)
+            ) {
+              continue;
+            }
+            await tx.equipmentLog.update({
+              where: { id: log.id },
+              data: {
+                items: {
+                  ...parsed.data,
+                  items: parsed.data.items.map((item) =>
+                    item.name === station.option
+                      ? { ...item, name: input.option }
+                      : item,
+                  ),
+                },
+              },
+            });
+          }
+          return updated;
+        },
+        { timeout: 15000 },
+      );
     }),
 
   deleteStation: protectedProcedure
