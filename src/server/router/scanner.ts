@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { getCurrentScanYear } from "../scan-year";
 import { hardwareLogItemsSchema } from "../../utils/hardware";
+import { hardwareTransaction } from "../hardware-transaction";
 
 export const scannerRouter = router({
   getEventLogs: protectedProcedure
@@ -274,42 +275,43 @@ export const scannerRouter = router({
       }
 
       // Hardware logs store item names, so rename them too to keep the dashboard in sync
-      const logs = await ctx.prisma.equipmentLog.findMany({
-        where: { type: EquipmentType.HARDWARE, dhYear },
-        select: { id: true, items: true },
-      });
-      const logUpdates = logs.flatMap((log) => {
-        const parsed = hardwareLogItemsSchema.safeParse(log.items);
-        if (
-          !parsed.success ||
-          !parsed.data.items.some((item) => item.name === station.option)
-        ) {
-          return [];
-        }
-        const items = {
-          ...parsed.data,
-          items: parsed.data.items.map((item) =>
-            item.name === station.option
-              ? { ...item, name: input.option }
-              : item,
-          ),
-        };
-        return [
-          ctx.prisma.equipmentLog.update({
-            where: { id: log.id },
-            data: { items },
-          }),
-        ];
-      });
-
-      const [updated] = await ctx.prisma.$transaction([
-        ctx.prisma.station.update({
-          where: { id: input.id },
-          data: { option: input.option },
-        }),
-        ...logUpdates,
-      ]);
-      return updated;
+      return await hardwareTransaction(
+        ctx.prisma,
+        async (tx) => {
+          const logs = await tx.equipmentLog.findMany({
+            where: { type: EquipmentType.HARDWARE, dhYear },
+            select: { id: true, items: true },
+          });
+          const updated = await tx.station.update({
+            where: { id: input.id },
+            data: { option: input.option },
+          });
+          for (const log of logs) {
+            const parsed = hardwareLogItemsSchema.safeParse(log.items);
+            if (
+              !parsed.success ||
+              !parsed.data.items.some((item) => item.name === station.option)
+            ) {
+              continue;
+            }
+            await tx.equipmentLog.update({
+              where: { id: log.id },
+              data: {
+                items: {
+                  ...parsed.data,
+                  items: parsed.data.items.map((item) =>
+                    item.name === station.option
+                      ? { ...item, name: input.option }
+                      : item,
+                  ),
+                },
+              },
+            });
+          }
+          return updated;
+        },
+        { timeout: 15000 },
+      );
     }),
 
   deleteStation: protectedProcedure

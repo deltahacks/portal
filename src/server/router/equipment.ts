@@ -9,6 +9,7 @@ import {
 } from "@prisma/client";
 import { z } from "zod";
 import { getCurrentScanYear } from "../scan-year";
+import { hardwareTransaction } from "../hardware-transaction";
 import { Session } from "next-auth";
 import {
   getOutstandingHardware,
@@ -43,7 +44,7 @@ const uniqueItemNames = (items: { name: string }[]) =>
   new Set(items.map((item) => item.name)).size === items.length;
 
 const getHardwareLogsForUser = (
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
   userId: string,
   dhYear: string,
 ) =>
@@ -397,30 +398,32 @@ export const equipmentRouter = router({
     .mutation(async ({ ctx, input }) => {
       assertHardwareAccess(ctx.session);
 
-      const dhYear = await getCurrentScanYear(ctx.prisma);
-      const hardwareList = await ctx.prisma.station.findMany({
-        where: { name: "hardware", dhYear },
-        select: { option: true },
-      });
-      const listedNames = new Set(hardwareList.map((s) => s.option));
+      return await hardwareTransaction(ctx.prisma, async (tx) => {
+        const dhYear = await getCurrentScanYear(tx);
+        const hardwareList = await tx.station.findMany({
+          where: { name: "hardware", dhYear },
+          select: { option: true },
+        });
+        const listedNames = new Set(hardwareList.map((s) => s.option));
 
-      return await ctx.prisma.equipmentLog.create({
-        data: {
-          dhYear,
-          userId: input.userId,
-          adminId: ctx.session.user.id,
-          type: EquipmentType.HARDWARE,
-          action: EquipmentAction.CHECK_OUT,
-          timestamp: new Date(),
-          items: {
-            items: input.items.map((item) => ({
-              ...item,
-              freeText: !listedNames.has(item.name),
-            })),
-            idCollected: input.idCollected,
+        return await tx.equipmentLog.create({
+          data: {
+            dhYear,
+            userId: input.userId,
+            adminId: ctx.session.user.id,
+            type: EquipmentType.HARDWARE,
+            action: EquipmentAction.CHECK_OUT,
+            timestamp: new Date(),
+            items: {
+              items: input.items.map((item) => ({
+                ...item,
+                freeText: !listedNames.has(item.name),
+              })),
+              idCollected: input.idCollected,
+            },
+            notes: input.notes.trim(),
           },
-          notes: input.notes.trim(),
-        },
+        });
       });
     }),
 
@@ -438,42 +441,40 @@ export const equipmentRouter = router({
     .mutation(async ({ ctx, input }) => {
       assertHardwareAccess(ctx.session);
 
-      // ponytail: no lock, two execs returning for the same hacker at the same moment could both pass this check
-      const dhYear = await getCurrentScanYear(ctx.prisma);
-      const logs = await getHardwareLogsForUser(
-        ctx.prisma,
-        input.userId,
-        dhYear,
-      );
-      const outstanding = getOutstandingHardware(logs).items;
+      return await hardwareTransaction(ctx.prisma, async (tx) => {
+        const dhYear = await getCurrentScanYear(tx);
+        const logs = await getHardwareLogsForUser(tx, input.userId, dhYear);
+        const outstanding = getOutstandingHardware(logs).items;
 
-      for (const item of input.items) {
-        const outstandingQuantity =
-          outstanding.find((o) => o.name === item.name)?.quantity ?? 0;
-        if (item.quantity > outstandingQuantity) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: `Cannot return ${item.quantity} x ${item.name}, only ${outstandingQuantity} signed out`,
-          });
+        for (const item of input.items) {
+          const outstandingQuantity =
+            outstanding.find((o) => o.name === item.name)?.quantity ?? 0;
+          if (item.quantity > outstandingQuantity) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `Cannot return ${item.quantity} x ${item.name}, only ${outstandingQuantity} signed out`,
+            });
+          }
         }
-      }
 
-      const log = await ctx.prisma.equipmentLog.create({
-        data: {
-          dhYear,
-          userId: input.userId,
-          adminId: ctx.session.user.id,
-          type: EquipmentType.HARDWARE,
-          action: EquipmentAction.RETURN,
-          timestamp: new Date(),
-          items: { items: input.items },
-          notes: input.notes.trim(),
-        },
+        const log = await tx.equipmentLog.create({
+          data: {
+            dhYear,
+            userId: input.userId,
+            adminId: ctx.session.user.id,
+            type: EquipmentType.HARDWARE,
+            action: EquipmentAction.RETURN,
+            timestamp: new Date(),
+            items: { items: input.items },
+            notes: input.notes.trim(),
+          },
+        });
+
+        return {
+          allReturned:
+            getOutstandingHardware([...logs, log]).items.length === 0,
+        };
       });
-
-      return {
-        allReturned: getOutstandingHardware([...logs, log]).items.length === 0,
-      };
     }),
 
   getHardwareStats: protectedProcedure
