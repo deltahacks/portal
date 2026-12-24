@@ -1,4 +1,8 @@
-import type { GetServerSidePropsResult, GetServerSidePropsContext, NextPage } from "next";
+import type {
+  GetServerSidePropsResult,
+  GetServerSidePropsContext,
+  NextPage,
+} from "next";
 import React from "react";
 import Drawer from "../components/Drawer";
 import Scheduler from "../components/Scheduler";
@@ -32,11 +36,9 @@ const Schedule: NextPage = () => {
   );
 };
 
-
 //const Schedule: NextPage = () => null;
 
 export default Schedule;
-
 
 export async function getServerSideProps(ctx: GetServerSidePropsContext) {
   const output: GetServerSidePropsResult<Record<string, unknown>> = {
@@ -48,7 +50,6 @@ export async function getServerSideProps(ctx: GetServerSidePropsContext) {
 
   return output;
 }
-
 
 // Temporary schedule shutdown. Restore the handler above to re-enable it.
 // export async function getServerSideProps(ctx: GetServerSidePropsContext) {
