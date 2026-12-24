@@ -578,13 +578,13 @@ const RSVPed: React.FC = () => {
           </Link>
         </Button>
         */}
-        {/* Schedule and Attendee Package hidden for now. Uncomment to show them again.
+        
         <Button className="btn w-full md:w-48 border-none hover: hover:bg-zinc-700 text-base font-medium capitalize">
           <Link className="w-full md:w-48" href="/schedule">
             Schedule
           </Link>
         </Button>
-
+          {/* Attendee Package hidden for now. 
         <Button className="btn w-full md:w-48 border-none hover: hover:bg-zinc-700 text-base font-medium capitalize">
           <Link
             className="w-full md:w-48"
