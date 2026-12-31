@@ -567,12 +567,11 @@ const RSVPed: React.FC = () => {
             FAQ
           </Link>
         </Button>
-        <Button className="btn w-full md:w-48 border-none hover: hover:bg-zinc-700 text-base font-medium capitalize">
-          <Link
-            className="w-full md:w-48"
-            href="https://discord.gg/w7SpetUKN"
-            target="_blank"
-          >
+        <Button
+          asChild
+          className="btn w-full md:w-48 border-none hover:bg-zinc-700 text-base font-medium capitalize"
+        >
+          <Link href="https://discord.gg/w7SpetUKN" target="_blank">
             Discord
           </Link>
         </Button>
